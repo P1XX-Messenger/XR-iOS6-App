@@ -35,13 +35,17 @@ def write_executable(path: Path, text: str) -> Path:
     return path
 
 
+def _signed32(value: int) -> int:
+    return value - 0x100000000 if value >= 0x80000000 else value
+
+
 def macho_header(bits: int = 32, cputype: int = macho.CPU_TYPE_ARM,
                  cpusubtype: int = 11, filetype: int = 2) -> bytes:
     if bits == 32:
-        return struct.pack("<IiiIIII", macho.MH_MAGIC, cputype, cpusubtype,
-                           filetype, 0, 0, 0) + b"\0" * 4
-    return struct.pack("<IiiIIII", macho.MH_MAGIC_64, cputype, cpusubtype,
-                       filetype, 0, 0, 0) + b"\0" * 4
+        return struct.pack("<IiiIIII", macho.MH_MAGIC, _signed32(cputype),
+                           _signed32(cpusubtype), filetype, 0, 0, 0) + b"\0" * 4
+    return struct.pack("<IiiIIII", macho.MH_MAGIC_64, _signed32(cputype),
+                       _signed32(cpusubtype), filetype, 0, 0, 0) + b"\0" * 4
 
 
 def fat_macho(slices: list[tuple[int, int, bytes]]) -> bytes:
@@ -254,7 +258,7 @@ def make_xr_stock(root: Path) -> Path:
 def make_userland_root(root: Path) -> Path:
     armv7s = macho_header(32, macho.CPU_TYPE_ARM, 11)
     armv7 = macho_header(32, macho.CPU_TYPE_ARM, 9)
-    arm64 = macho_header(64, macho.CPU_TYPE_ARM64, 2)
+    arm64 = macho_header(64, macho.CPU_TYPE_ARM64, 0)
     files = {
         "System/Library/CoreServices/SpringBoard.app/SpringBoard": armv7s + b"\1" * 16,
         "System/Library/Frameworks/UIKit.framework/UIKit": armv7s + b"\2" * 16,

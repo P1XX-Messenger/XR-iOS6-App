@@ -72,9 +72,9 @@ class KernelCacheTests(unittest.TestCase):
                 "demo": {"patches": [
                     {"id": "sym", "symbol": symbol, "expect": "11223344",
                      "replace": "20008052c0035fd6"},
-                    {"id": "pattern", "search": "aabbccdd", "replace": "deadbeef",
+                    {"id": "pattern", "search": "eeff0011", "replace": "deadbeef",
                      "count": 1},
-                    {"id": "offset", "offset": "0x20c", "expect": "eeff0011",
+                    {"id": "offset", "offset": "0x20c", "expect": "22334455",
                      "replace": "cafebabe"},
                     {"id": "missing", "symbol": "_not_present", "expect": "00",
                      "replace": "11", "required": False},
@@ -104,8 +104,9 @@ class KernelCacheTests(unittest.TestCase):
             }, groups=[])
         with self.assertRaises(ValueError):
             kernelcache.apply_recipe(kernel, {
-                "patches": [{"id": "pattern-bad", "search": "01020304",
-                             "replace": "05060708"}],
+                "patches": [{"id": "pattern-bad",
+                             "search": "f1f2f3f4f5f6f7f8",
+                             "replace": "0102030405060708"}],
             }, groups=[])
         with self.assertRaises(ValueError):
             kernelcache.apply_recipe(kernel, {
