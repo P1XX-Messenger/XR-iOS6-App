@@ -1,0 +1,60 @@
+name: Test source package
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  offline-tests:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run offline tests
+        run: PYTHONPATH=src python -m unittest discover -s tests -v
+      - name: Build wheel without firmware files
+        run: python -m pip wheel . --no-deps -w dist
+      - name: Check packaged source
+        run: |
+          python - <<'PY'
+          import glob
+          import zipfile
+          wheel = glob.glob('dist/*.whl')[0]
+          with zipfile.ZipFile(wheel) as archive:
+              names = archive.namelist()
+          expected = {
+              'xr6_inspector/__init__.py',
+              'xr6_inspector/__main__.py',
+              'xr6_inspector/cli.py',
+              'xr6_inspector/config.py',
+              'xr6_inspector/boot_candidate.py',
+              'xr6_inspector/boot_transport.py',
+              'xr6_inspector/compat_plan.py',
+              'xr6_inspector/device_check.py',
+              'xr6_inspector/env_check.py',
+              'xr6_inspector/firmware_audit.py',
+              'xr6_inspector/image_extract.py',
+              'xr6_inspector/kernelcache.py',
+              'xr6_inspector/logging_utils.py',
+              'xr6_inspector/macho.py',
+              'xr6_inspector/patches/xr-18.7.12-6.1.3.json',
+              'xr6_inspector/portquarry.py',
+              'xr6_inspector/ramdisk.py',
+              'xr6_inspector/ssh_remote.py',
+              'xr6_inspector/system_deploy.py',
+              'xr6_inspector/ticket_fetch.py',
+              'xr6_inspector/ticket_meta.py',
+              'xr6_inspector/tool_build.py',
+              'xr6_inspector/trustcache.py',
+              'xr6_inspector/trustcache_v1.py',
+              'xr6_inspector/userland_inventory.py',
+              'xr6_inspector/volume_check.py',
+              'xr6_inspector/volume_plan.py',
+              'xr6_inspector/workflow.py',
+          }
+          assert expected <= set(names), sorted(expected - set(names))
+          assert not any(name.endswith(('.ipsw', '.dmg', '.img4', '.im4p', '.im4m'))
+                         for name in names)
+          PY

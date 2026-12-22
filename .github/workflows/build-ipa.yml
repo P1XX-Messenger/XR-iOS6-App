@@ -1,0 +1,44 @@
+name: Build XR6 unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "src/xr6_inspector/portquarry.py"
+      - ".github/workflows/build-ipa.yml"
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out PortQuarry
+        uses: actions/checkout@v4
+        with:
+          repository: atomsprout/portquarry
+          path: runtime/portquarry
+          fetch-depth: 1
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Patch PortQuarry for iPhone 5 iOS 6.1.3
+        run: PYTHONPATH=src python -m xr6_inspector runtime-patch
+      - name: Build unsigned arm64 IPA
+        run: PYTHONPATH=src python -m xr6_inspector runtime-app
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: XR6-iOS613-unsigned-ipa
+          path: runtime/portquarry/build/dist/*.ipa
+          if-no-files-found: error
+      - name: Upload patch report
+        uses: actions/upload-artifact@v4
+        with:
+          name: XR6-portquarry-patch-report
+          path: runtime/portquarry/portquarry-xr6.json
+          if-no-files-found: error

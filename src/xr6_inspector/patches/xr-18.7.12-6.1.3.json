@@ -1,0 +1,48 @@
+{
+  "name": "iphone-xr-18.7.12-ios6",
+  "target": {
+    "device": "iPhone11,8",
+    "board": "N841AP",
+    "baseline": "18.7.12 (22H390)",
+    "userland": "6.1.3 (10B329)"
+  },
+  "verified_on_device": false,
+  "notes": "Symbolic patch groups for the native XR 18.7.12 kernel used by the iOS 6.1.3 compatibility host. Run `./xr6.sh patch-kernel` against the extracted XR KernelCache.im4p and inspect kernel-patch.json. Missing optional symbols are reported, not hidden. The A12 has no AArch32 EL0; the 32-bit userland is hosted by the compatibility runtime, so these patches are limited to AMFI/sandbox/trust hooks needed by that host.",
+  "default_groups": ["amfi"],
+  "groups": {
+    "amfi": {
+      "description": "Allow the compatibility host and legacy 32-bit userland to execute without strict code-signing enforcement.",
+      "patches": [
+        {
+          "id": "cs-enforcement-variable",
+          "symbol": "_cs_enforcement_enabled",
+          "expect": "01000000",
+          "replace": "00000000",
+          "required": false,
+          "note": "XNU code-signing enforcement flag; symbol must exist in the selected kernelcache."
+        },
+        {
+          "id": "amfi-get-out-of-my-way",
+          "symbol": "_amfi_get_out_of_my_way",
+          "expect": "00000000",
+          "replace": "01000000",
+          "required": false,
+          "note": "Optional AMFI boot-arg flag when present as data in this kernel."
+        }
+      ]
+    },
+    "sandbox": {
+      "description": "Optional research group for sandbox/exec compatibility hooks.",
+      "patches": [
+        {
+          "id": "sandbox-exec-allow",
+          "symbol": "_sandbox_check",
+          "expect": "fd7bbfa9",
+          "replace": "00008052c0035fd6",
+          "required": false,
+          "note": "Example entry hook; validate anchors against the selected kernel before using. The replacement returns 0 from the function."
+        }
+      ]
+    }
+  }
+}
