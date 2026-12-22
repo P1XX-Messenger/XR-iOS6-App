@@ -300,6 +300,7 @@ def build_ios_app(checkout: Path, *, jobs: int | None = None) -> dict:
     if not (checkout / "Makefile").is_file():
         raise FileNotFoundError(f"PortQuarry checkout not found: {checkout}")
     report = apply_patches(checkout)
+    (checkout / "build").mkdir(parents=True, exist_ok=True)
     command = ["make", "ios-ipa"]
     if jobs is not None:
         command.append(f"-j{jobs}")
