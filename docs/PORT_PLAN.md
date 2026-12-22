@@ -54,7 +54,11 @@ Only official IPSWs are used. No IPSW, ticket, or firmware is stored here.
   `.Spotlight-V100`.
 - `runtime-app` runs `make ios-ipa` in the patched checkout (needs Xcode,
   XcodeGen, Rust and `aarch64-apple-ios` targets). The workflow
-  `.github/workflows/build-ipa.yml` builds and uploads the unsigned IPA.
+  `.github/workflows/build-ipa.yml` builds and uploads the unsigned IPA; the
+  public mirror
+  [P1XX-Messenger/XR-iOS6-App](https://github.com/P1XX-Messenger/XR-iOS6-App)
+  publishes it as release
+  [`ipa-5`](https://github.com/P1XX-Messenger/XR-iOS6-App/releases/tag/ipa-5).
 - The app downloads and extracts the official IPSW on the XR, then runs the
   original 6.1.3 userland. Native iOS 18.7.12 remains the host OS.
 

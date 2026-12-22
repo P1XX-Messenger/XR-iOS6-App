@@ -18,10 +18,12 @@ The practical port therefore has two parts:
    an SSH ramdisk, ticketed boot candidates, guarded pwned-DFU boot, and
    on-device creation/population of `XR6-System` and `XR6-Data`.
 
-**Status: all offline and deployment code paths are implemented; no on-device
-validation has been performed here.** The PortQuarry patch and guest archive
-packer are ready to build, and the kernel patch anchors and boot stages still
-need testing on a real XR. See [docs/VALIDATION.md](docs/VALIDATION.md).
+**Status: all offline and deployment code paths are implemented, and the patched
+unsigned PortQuarry app has been built by GitHub Actions (release
+[`ipa-5`](https://github.com/P1XX-Messenger/XR-iOS6-App/releases/tag/ipa-5)).
+No on-device validation has been performed yet.** The IPA has not been installed
+or run on a real XR, and the kernel patch anchors and boot stages still need
+testing on hardware. See [docs/VALIDATION.md](docs/VALIDATION.md).
 
 The repository contains no IPSWs, firmware, signing tickets, device-bound
 boot images, Apple apps, or host binaries. Provide two official IPSWs of your
@@ -82,7 +84,11 @@ git clone https://github.com/atomsprout/portquarry runtime/portquarry
 ```
 
 The GitHub Actions workflow [.github/workflows/build-ipa.yml](.github/workflows/build-ipa.yml)
-does the same and uploads `XR6-iOS613-unsigned-ipa` as an artifact.
+does the same and uploads `XR6-iOS613-unsigned-ipa` as an artifact. The public
+mirror [P1XX-Messenger/XR-iOS6-App](https://github.com/P1XX-Messenger/XR-iOS6-App)
+builds it and publishes the unsigned IPA as a release:
+
+- [XR6-iOS613-unsigned.ipa (release ipa-5)](https://github.com/P1XX-Messenger/XR-iOS6-App/releases/download/ipa-5/XR6-iOS613-unsigned.ipa)
 
 Sideload the unsigned IPA with your normal signing tool (Sideloadly, AltStore,
 SideStore) and open it on the XR. Tap **Download iOS 6.1.3**: the app downloads
@@ -160,8 +166,8 @@ existing actions.
 
 - **No on-device test has been performed here.** Do not treat a successful
   offline run as proof that the XR shows SpringBoard.
-- The PortQuarry route needs the patched app to be built (Xcode + XcodeGen +
-  Rust) and has not yet been tested on this XR with 6.1.3; its shared cache,
+- The PortQuarry route has a built unsigned IPA (release `ipa-5`), but it has
+  not yet been installed or tested on an XR with 6.1.3; its shared cache,
   SpringBoard, graphics, and hardware compatibility still need on-device checks.
 - The kernel patch recipe uses symbolic anchors and is marked
   `verified_on_device: false`; run `patch-kernel` against the real extracted
