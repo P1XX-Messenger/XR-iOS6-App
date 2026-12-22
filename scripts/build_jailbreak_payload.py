@@ -287,7 +287,7 @@ targets: [ armv7-ios ]
 install-name: '/usr/lib/libSystem.B.dylib'
 exports:
   - targets: [ armv7-ios ]
-    symbols: [ open, write, close, dyld_stub_binder ]
+    symbols: [ _open, _write, _close, dyld_stub_binder, _dyld_stub_binder ]
 ...
 """, encoding="utf8")
     command = [
