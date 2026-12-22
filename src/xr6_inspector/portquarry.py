@@ -111,6 +111,114 @@ def transformations() -> list[tuple[str, str, str, str]]:
     new_package = ('    private var package: URL { caches.appendingPathComponent('
                    '"iPhone5,2_6.1.3_10B329_Restore.ipsw") }')
 
+    source = "runtime/src/process.rs"
+    old_root = "                24 | 25 | 43 | 47 => Ok(bsd::MOBILE_ID),"
+    new_root = "                24 | 25 | 43 | 47 => Ok(0), // XR6 virtual jailbreak: root mode."
+    old_tweaks = '''        let environment: Vec<&[u8]> = environment
+            .iter()
+            .copied()
+            .chain(home.iter().map(Vec::as_slice))
+            .collect();
+        set_stack(&mut cpu, stack_header, args, &environment)?;'''
+    new_tweaks = '''        let tweaks = firmware
+            .as_ref()
+            .map(|firmware| firmware.tweak_environment(Path::new(OsStr::from_bytes(args[0]))))
+            .unwrap_or_default();
+        let environment: Vec<&[u8]> = environment
+            .iter()
+            .copied()
+            .chain(home.iter().map(Vec::as_slice))
+            .chain(tweaks.iter().map(Vec::as_slice))
+            .collect();
+        set_stack(&mut cpu, stack_header, args, &environment)?;'''
+    old_writable = '''    pub(crate) fn writable(&self, path: &Path, follow: bool) -> io::Result<PathBuf> {
+        let readonly = || {
+            io::Error::new(
+                io::ErrorKind::ReadOnlyFilesystem,
+                "guest firmware is read-only",
+            )
+        };
+        let data = &self.data.as_ref().ok_or_else(readonly)?.root;
+        let mut host = self.resolve_link(path)?;
+        if host == *data || !host.starts_with(data) {
+            return Err(readonly());
+        }
+        if follow && host.symlink_metadata().is_ok_and(|info| info.is_symlink()) {
+            host = self.resolve(path)?;
+            if host == *data || !host.starts_with(data) {
+                return Err(readonly());
+            }
+        }
+        Ok(host)
+    }'''
+    new_writable = '''    pub(crate) fn writable(&self, path: &Path, follow: bool) -> io::Result<PathBuf> {
+        let readonly = || {
+            io::Error::new(
+                io::ErrorKind::ReadOnlyFilesystem,
+                "guest firmware is read-only",
+            )
+        };
+        // XR6 virtual jailbreak: the unpacked firmware is a writable copy in the app's
+        // storage, so Cydia and tweaks can change system files as well as the data volume.
+        let mut host = self.resolve_link(path)?;
+        if follow && host.symlink_metadata().is_ok_and(|info| info.is_symlink()) {
+            host = self.resolve(path)?;
+        }
+        let under_firmware = host != self.root && host.starts_with(&self.root);
+        let under_data = self
+            .data
+            .as_ref()
+            .is_some_and(|data| host != data.root && host.starts_with(&data.root));
+        if under_data || under_firmware {
+            return Ok(host);
+        }
+        Err(readonly())
+    }'''
+    old_tweak_anchor = "    pub(crate) fn resolve(&self, path: &Path) -> io::Result<PathBuf> {"
+    new_tweak_anchor = '''    /// The environment that makes the guest load Cydia Substrate and its tweaks.
+    pub(crate) fn tweak_environment(&self, _executable: &Path) -> Vec<Vec<u8>> {
+        let substrate = [
+            "/Library/MobileSubstrate/MobileSubstrate.dylib",
+            "/usr/lib/libsubstrate.dylib",
+        ]
+        .into_iter()
+        .find(|path| {
+            self.resolve(Path::new(path))
+                .is_ok_and(|host| host.is_file())
+        });
+        let Some(substrate) = substrate else {
+            return Vec::new();
+        };
+        let mut value = format!("DYLD_INSERT_LIBRARIES={substrate}").into_bytes();
+        // The demo tweak proves that hooks load even without a Substrate filter.
+        let demo = "/Library/MobileSubstrate/DynamicLibraries/XR6Demo.dylib";
+        if self.resolve(Path::new(demo)).is_ok_and(|host| host.is_file()) {
+            value.push(b':');
+            value.extend(demo.as_bytes());
+        }
+        vec![value]
+    }
+
+    pub(crate) fn resolve(&self, path: &Path) -> io::Result<PathBuf> {'''
+    old_extract = '''    crate::archive::validate_firmware(staging.path())?;
+    fs::rename(staging.path(), destination)'''
+    new_extract = '''    crate::archive::validate_firmware(staging.path())?;
+    apply_jailbreak(staging.path())?;
+    fs::rename(staging.path(), destination)'''
+    old_invalid = "fn invalid(message: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> io::Error {"
+    new_invalid = '''/// XR6 virtual jailbreak: add Cydia, Cydia Substrate and the tweak loader to the
+/// unpacked firmware. The payload tar lives outside the firmware and keeps its own paths.
+fn apply_jailbreak(root: &Path) -> io::Result<()> {
+    const PAYLOAD: &[u8] = include_bytes!("../../ios6-jailbreak.tar");
+    let mut archive = tar::Archive::new(PAYLOAD);
+    for entry in archive.entries()? {
+        entry?.unpack_in(root)?;
+    }
+    Ok(())
+}
+
+fn invalid(message: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> io::Error {'''
+
     return [
         (firmware, "cache-path-armv7s", old_cache, new_cache),
         (firmware, "board-profile-n42ap", old_board, new_board),
@@ -118,9 +226,15 @@ def transformations() -> list[tuple[str, str, str, str]]:
         (firmware, "shared-cache-armv7s-magic", old_magic, new_magic),
         (firmware, "window-server-cache-validation", old_hash_check, new_hash_check),
         (firmware, "iphone5-screen-height", old_dimensions, new_dimensions),
+        (firmware, "jailbreak-writable-firmware", old_writable, new_writable),
+        (firmware, "jailbreak-tweak-environment", old_tweak_anchor, new_tweak_anchor),
         (ipsw, "ipsw-size-6.1.3", old_size, new_size),
         (ipsw, "ipsw-wrong-size-message", old_wrong_size, new_wrong_size),
         (ipsw, "ipsw-sha1-6.1.3", old_sha1, new_sha1),
+        (ipsw, "jailbreak-payload", old_extract, new_extract),
+        (ipsw, "jailbreak-extract", old_invalid, new_invalid),
+        (source, "jailbreak-root-mode", old_root, new_root),
+        (source, "jailbreak-process-tweaks", old_tweaks, new_tweaks),
         (swift, "swift-name-6.1.3", old_name, new_name),
         (swift, "swift-source-url-6.1.3", old_source, new_source),
         (swift, "swift-key-service-6.1.3", old_key_service, new_key_service),

@@ -44,10 +44,18 @@ class PortQuarryTests(unittest.TestCase):
             self.assertIn('Some("6.1.3")', texts["runtime/src/firmware.rs"])
             self.assertIn('N42AP.plist', texts["runtime/src/firmware.rs"])
             self.assertIn("1136u32", texts["runtime/src/firmware.rs"])
+            self.assertIn("pub(crate) fn tweak_environment", texts["runtime/src/firmware.rs"])
+            self.assertIn("DYLD_INSERT_LIBRARIES", texts["runtime/src/firmware.rs"])
+            self.assertIn("under_firmware", texts["runtime/src/firmware.rs"])
+            process = texts["runtime/src/process.rs"]
+            self.assertIn("Ok(0), // XR6 virtual jailbreak: root mode.", process)
+            self.assertIn("firmware.tweak_environment", process)
             ipsw = texts["mobile/src/ipsw/mod.rs"]
             self.assertIn("1_037_889_939", ipsw)
             self.assertIn("iPhone5,2 (10B329)", ipsw)
             self.assertIn("0x9f, 0x7d, 0xcc, 0x67", ipsw)
+            self.assertIn("apply_jailbreak(staging.path())", ipsw)
+            self.assertIn("include_bytes!(\"../../ios6-jailbreak.tar\")", ipsw)
             swift = texts["ios/PortQuarry/FirmwareInstaller.swift"]
             self.assertIn("iOS 6.1.3 (10B329)", swift)
             self.assertIn("iPhone5,2_6.1.3_10B329_Restore.ipsw", swift)
