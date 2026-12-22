@@ -20,7 +20,8 @@ The practical port therefore has two parts:
 
 **Status: all offline and deployment code paths are implemented, and the patched
 unsigned PortQuarry app has been built by GitHub Actions (release
-[`ipa-5`](https://github.com/P1XX-Messenger/XR-iOS6-App/releases/tag/ipa-5)).
+[`ipa-8`](https://github.com/P1XX-Messenger/XR-iOS6-App/releases/tag/ipa-8)).
+It now bundles a virtual jailbreak (Cydia, Cydia Substrate and a demo tweak).
 No on-device validation has been performed yet.** The IPA has not been installed
 or run on a real XR, and the kernel patch anchors and boot stages still need
 testing on hardware. See [docs/VALIDATION.md](docs/VALIDATION.md).
@@ -43,6 +44,9 @@ own:
   compilation, SSH volume deployment, and PortQuarry integration
 - `device/` — arm64 C sources for `xr6_fastcopy` and `xr6_tools` (identity and
   SHA helpers), compiled for the maintenance environment
+- `scripts/` — `build_jailbreak_payload.py` (downloads Cydia, MobileSubstrate and
+  their dependencies into `mobile/ios6-jailbreak.tar`) and `xr6_demo_tweak.c` (the
+  sample tweak bundled for checking injection)
 - `docs/` — port plan, runtime contract, validation status
 - `tests/` — offline synthetic tests (no firmware or device required)
 - `bin/` — optional local drop point for `ipsw`, `img4`, `tsschecker`
@@ -79,6 +83,9 @@ including the app's own downloader (official `iPhone5,2_6.1.3_10B329` IPSW,
 
 ```
 git clone https://github.com/atomsprout/portquarry runtime/portquarry
+python scripts/build_jailbreak_payload.py \
+    --output runtime/portquarry/mobile/ios6-jailbreak.tar \
+    --demo-source scripts/xr6_demo_tweak.c
 ./xr6.sh runtime-patch
 ./xr6.sh runtime-app          # runs: make ios-ipa (needs Xcode, XcodeGen, Rust)
 ```
@@ -88,7 +95,8 @@ does the same and uploads `XR6-iOS613-unsigned-ipa` as an artifact. The public
 mirror [P1XX-Messenger/XR-iOS6-App](https://github.com/P1XX-Messenger/XR-iOS6-App)
 builds it and publishes the unsigned IPA as a release:
 
-- [XR6-iOS613-unsigned.ipa (release ipa-5)](https://github.com/P1XX-Messenger/XR-iOS6-App/releases/download/ipa-5/XR6-iOS613-unsigned.ipa)
+- [XR6-iOS613-unsigned.ipa (release ipa-8)](https://github.com/P1XX-Messenger/XR-iOS6-App/releases/download/ipa-8/XR6-iOS613-unsigned.ipa)
+  (11,832,684 bytes, SHA-256 `0463c0d18c7dc4738392a373d01e6dc26a2d4692af530cc6a4972dc38d7fe0bd`)
 
 Sideload the unsigned IPA with your normal signing tool (Sideloadly, AltStore,
 SideStore) and open it on the XR. Tap **Download iOS 6.1.3**: the app downloads
@@ -103,6 +111,33 @@ profile, accepts `6.1.3 / 10B329`, and sets the 640×1136 screen height. It also
 updates the in-app IPSW URL, size, SHA-1 and key service from 6.0/iPhone3,1 to
 6.1.3/iPhone5,2. Native iOS 18.7.12 stays untouched; this route needs no
 local IPSW and no tethered boot.
+
+#### Virtual jailbreak (Cydia and tweaks)
+
+The app bundles `mobile/ios6-jailbreak.tar` (built by
+`scripts/build_jailbreak_payload.py` from apt.saurik.com) and adds it to the
+unpacked firmware before the first launch:
+
+- **Cydia 1.1.30** and its dependencies are installed under `/Applications` and
+  `/usr`, with a seeded `/var/lib/dpkg/status`, cached apt.saurik.com package
+  lists and a sources list. Cydia appears on the emulated iOS 6 Home screen.
+- **Root mode:** `getuid`, `geteuid`, `getgid` and `getegid` return 0, and the
+  guest may write anywhere in its extracted firmware copy as well as `/var`.
+- **Tweak injection:** every guest process (SpringBoard and apps) starts with
+  `DYLD_INSERT_LIBRARIES` pointing at
+  `/Library/MobileSubstrate/MobileSubstrate.dylib` (or
+  `/usr/lib/libsubstrate.dylib`). MobileSubstrate then loads the tweaks in
+  `/Library/MobileSubstrate/DynamicLibraries` that match each process's filter
+  plist. The bundled `XR6Demo.dylib` is always injected and writes
+  `/var/mobile/xr6-tweak-loaded.txt` when it runs.
+- **Limits:** PortQuarry still returns `EPERM` for `fork`/`vfork` and has no
+  `execve` or `posix_spawn`, so Cydia can open and show the bundled package
+  lists, but installing or refreshing packages from inside Cydia (which spawns
+  `cydo`/`dpkg`/`apt-get`) is not wired yet. `preferenceloader` is not in the
+  saurik index; preference bundles are not registered in Settings. Firmware
+  writes persist in the app's extracted copy and are reset by reinstalling iOS
+  6.1.3; there is no overlay or rollback. None of this has been run on a real
+  device yet.
 
 `./xr6.sh guest-archive --root /path/to/mounted/ios6-root --output ios6-root.tar`
 remains available for offline import of a mounted root archive.
@@ -166,9 +201,12 @@ existing actions.
 
 - **No on-device test has been performed here.** Do not treat a successful
   offline run as proof that the XR shows SpringBoard.
-- The PortQuarry route has a built unsigned IPA (release `ipa-5`), but it has
-  not yet been installed or tested on an XR with 6.1.3; its shared cache,
-  SpringBoard, graphics, and hardware compatibility still need on-device checks.
+- The PortQuarry route has a built unsigned IPA (release `ipa-8`) with Cydia,
+  MobileSubstrate and the demo tweak, but it has not yet been installed or
+  tested on an XR with 6.1.3; its shared cache, SpringBoard, graphics, Cydia
+  launch, tweak loading, and hardware compatibility still need on-device checks.
+  Cydia's package install and refresh need process spawning, which PortQuarry
+  does not implement yet.
 - The kernel patch recipe uses symbolic anchors and is marked
   `verified_on_device: false`; run `patch-kernel` against the real extracted
   XR 18.7.12 KernelCache and inspect `kernel-patch.json`.

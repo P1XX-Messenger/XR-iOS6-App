@@ -58,9 +58,14 @@ Only official IPSWs are used. No IPSW, ticket, or firmware is stored here.
   public mirror
   [P1XX-Messenger/XR-iOS6-App](https://github.com/P1XX-Messenger/XR-iOS6-App)
   publishes it as release
-  [`ipa-5`](https://github.com/P1XX-Messenger/XR-iOS6-App/releases/tag/ipa-5).
+  [`ipa-8`](https://github.com/P1XX-Messenger/XR-iOS6-App/releases/tag/ipa-8).
 - The app downloads and extracts the official IPSW on the XR, then runs the
   original 6.1.3 userland. Native iOS 18.7.12 remains the host OS.
+- The bundle seeds a virtual jailbreak: root uid 0, a writable extracted
+  firmware, Cydia 1.1.30 with apt lists and a dpkg status, and
+  `DYLD_INSERT_LIBRARIES` injection of MobileSubstrate and the tweaks in
+  `/Library/MobileSubstrate/DynamicLibraries`. Cydia's own package install
+  needs `fork`/`execve`, which PortQuarry does not implement yet.
 
 ## XR6 boot kit route
 
