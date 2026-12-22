@@ -7,6 +7,9 @@ on:
       - "src/xr6_inspector/portquarry.py"
       - ".github/workflows/build-ipa.yml"
 
+permissions:
+  contents: write
+
 jobs:
   ipa:
     runs-on: macos-15
@@ -42,3 +45,15 @@ jobs:
           name: XR6-portquarry-patch-report
           path: runtime/portquarry/portquarry-xr6.json
           if-no-files-found: error
+      - name: Publish unsigned IPA release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          IPA=$(ls runtime/portquarry/build/dist/*.ipa | head -n 1)
+          cp "$IPA" XR6-iOS613-unsigned.ipa
+          TAG="ipa-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" \
+            "XR6-iOS613-unsigned.ipa#XR6 iOS 6.1.3 unsigned arm64 IPA" \
+            --title "XR6 iOS 6.1.3 unsigned IPA ($TAG)" \
+            --notes "Patched PortQuarry host for iPhone 5 iOS 6.1.3 on iPhone XR. Unsigned: sign with Sideloadly/AltStore before installing. The app downloads the official iPhone5,2 6.1.3 IPSW on first run."
