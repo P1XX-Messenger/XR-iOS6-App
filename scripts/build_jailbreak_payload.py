@@ -280,11 +280,20 @@ def compile_demo_tweak(source: Path, destination: Path) -> None:
         print("jailbreak payload: demo tweak was not compiled")
         return
     destination.parent.mkdir(parents=True, exist_ok=True)
+    stub = Path(tempfile.gettempdir()) / "xr6-libSystem.tbd"
+    stub.write_text("""--- !tapi-tbd
+tbd-version: 4
+targets: [ armv7-ios ]
+install-name: '/usr/lib/libSystem.B.dylib'
+exports:
+  - targets: [ armv7-ios ]
+    symbols: [ open, write, close, dyld_stub_binder ]
+...
+""", encoding="utf8")
     command = [
         xcrun, "clang", "-target", "armv7-apple-ios6.0", "-marm", "-Os",
         "-dynamiclib", "-fno-stack-protector", "-nostdlib", "-isysroot", "/var/empty",
-        "-Wno-int-conversion", "-Wno-pointer-to-int-cast",
-        "-Wl,-undefined,dynamic_lookup", str(source), "-o", str(destination),
+        str(source), str(stub), "-o", str(destination),
     ]
     subprocess.run(command, check=True)
 
